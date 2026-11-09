@@ -1,0 +1,64 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>나날시 · 커밋으로 자라는 도시</title>
+<meta name="claude:search" content="하루에 한 블록씩 자라는 가상 도시를 아이소메트릭 지도로 보여 주는 페이지. 날짜 막대로 도시의 역사를 되감고, 재생하면 첫날부터 다시 자람. 블록을 누르면 길 이름과 가게가 나오고, 연대기에 날마다 한 줄씩 기록이 있음. 심시티 같은 도시 성장 시뮬레이션 느낌.">
+<meta name="description" content="하루에 한 블록씩, 커밋 하나로 자라는 도시.">
+<link rel="icon" href="favicon.svg" type="image/svg+xml">
+<link rel="stylesheet" href="assets/style.css">
+</head>
+<body>
+<canvas id="cv" aria-label="나날시 지도. 끌어서 움직이고, 블록을 누르면 설명이 나옴."></canvas>
+
+<header class="top">
+  <div class="title">
+    <h1>나날시</h1>
+    <p class="tag">하루에 한 블록씩, 커밋 하나로 자라는 도시</p>
+  </div>
+  <div class="stat">
+    <div class="row1"><strong id="dayno">-</strong> <span id="date"></span> <span id="weather" class="pill"></span></div>
+    <div class="row2"><span id="pop"></span> · <span id="blocks"></span></div>
+  </div>
+  <p id="todayline" class="line" aria-live="polite">도시를 불러오는 중</p>
+  <button id="latest" type="button" class="ghost" hidden>오늘로 돌아가기</button>
+</header>
+
+<div class="tools">
+  <button id="zin" type="button" aria-label="확대">+</button>
+  <button id="zout" type="button" aria-label="축소">−</button>
+  <button id="zfit" type="button">전체</button>
+  <button id="light" type="button" title="낮/밤: 자동이면 보는 사람 시각을 따름">자동</button>
+  <button id="logtoggle" type="button" aria-expanded="false" aria-controls="log">연대기</button>
+</div>
+
+<aside id="log" aria-label="연대기">
+  <div class="loghead">
+    <h2>연대기</h2>
+    <p>하루가 커밋 하나. 이 목록이 곧 <a href="https://github.com/yeeyr/commit-city/commits/main" target="_blank" rel="noopener">커밋 기록</a>.</p>
+  </div>
+  <ol id="loglist"></ol>
+</aside>
+
+<section id="card" hidden aria-live="polite">
+  <button id="card-close" type="button" aria-label="닫기">×</button>
+  <h3 id="card-title"></h3>
+  <p id="card-sub" class="sub"></p>
+  <p id="card-born" class="born"></p>
+  <ul id="card-list"></ul>
+  <p id="card-line" class="cline"></p>
+</section>
+
+<footer class="bar">
+  <button id="first" type="button" aria-label="첫날로">⏮</button>
+  <button id="prev" type="button" aria-label="하루 전">◀</button>
+  <button id="play" type="button" aria-pressed="false">재생</button>
+  <button id="next" type="button" aria-label="하루 뒤">▶</button>
+  <button id="last" type="button" aria-label="오늘로">⏭</button>
+  <input id="slider" type="range" min="1" max="1" value="1" aria-label="날짜 되감기">
+</footer>
+
+<script type="module" src="assets/app.js"></script>
+</body>
+</html>

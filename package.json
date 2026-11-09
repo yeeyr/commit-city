@@ -1,0 +1,8 @@
+{
+  "name": "commit-city",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "grow": "node scripts/grow.js"
+  }
+}
