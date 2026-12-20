@@ -1,0 +1,31 @@
+name: 건물 이름 붙이기
+description: 나날시 건물 하나에 문패를 담
+title: "[이름] "
+body:
+  - type: markdown
+    attributes:
+      value: |
+        사이트(https://yeeyr.github.io/commit-city/)에서 블록을 누르면 건물마다 `14-5` 같은 번호가 나옴.
+        집, 아파트, 사무소, 창고에 이름을 붙일 수 있음. 먼저 신청한 사람이 임자.
+
+        - 이름은 14자까지. 한글, 영문, 숫자, 띄어쓰기와 · - ' . ! ? & 만
+        - 링크, @멘션, 욕설, 남을 비하하는 말은 자동으로 거절됨
+        - 이미 도시에 있는 이름(길, 가게, 다른 문패)과 겹치면 안 됨
+        - 한 사람은 하루에 세 곳까지
+
+        신청하면 몇 분 안에 봇이 답글을 달고 이슈를 닫음. 통과하면 사이트에 문패와 GitHub 아이디가 뜸.
+  - type: input
+    id: building
+    attributes:
+      label: 건물 번호
+      placeholder: "14-5"
+    validations:
+      required: true
+  - type: input
+    id: name
+    attributes:
+      label: 이름
+      description: 14자까지
+      placeholder: "고양이 하숙집"
+    validations:
+      required: true

@@ -4,7 +4,8 @@
 import { readFileSync, writeFileSync, existsSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import { dirname, join } from 'node:path';
-import { replay, growDay, CITY_NAME, SEED } from '../lib/world.js';
+import { replay, growDay, CITY_NAME, SEED, KIND_LABEL, josa } from '../lib/world.js';
+import { readNames, writeNames } from './names-file.js';
 
 const root = join(dirname(fileURLToPath(import.meta.url)), '..');
 const file = join(root, 'data', 'city.json');
@@ -37,7 +38,24 @@ if (last && last.date >= date) {
 }
 
 const st = replay(data.days);
-const rec = growDay(st, date);
+const names = readNames();
+const rec = growDay(st, date, { protect: new Set(Object.keys(names)), names });
+
+// 지난번 이후 새로 걸린 문패를 연대기에 한 줄
+const fresh = Object.entries(names).filter(([, v]) => !v.told);
+if (fresh.length) {
+  const [id, v] = fresh[0];
+  const [bd, li] = id.split('-').map(Number);
+  const b = st.blocks[bd - 1];
+  const l = b && b.lots[li - 1];
+  if (b && l) {
+    let s = `${b.street}의 한 ${KIND_LABEL[l.t]}에 '${v.name}' 문패가 걸렸다.`;
+    if (fresh.length > 1) s += ` 그 밖에 문패 ${fresh.length - 1}개가 더 걸렸다.`;
+    rec.line += ' ' + s;
+  }
+  for (const [, v] of fresh) v.told = rec.day;
+  writeNames(names);
+}
 data.days.push(rec);
 
 // 하루를 한 줄로 써서 커밋 diff가 하루 한 줄씩 늘어나게 함

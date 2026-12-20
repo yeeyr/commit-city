@@ -1,49 +1,71 @@
 name: 하루 짓기
 
-# 매일 한국 시각 00:07쯤 블록 하나를 지어 커밋하고, 사이트를 다시 올림.
-# main에 직접 푸시해도 사이트만 다시 올림.
+# 매일 한국 시각 00:07쯤 블록 하나를 짓고, 열린 이름 신청(이슈)도 같이 처리해서 커밋함.
+# 이름 신청 이슈가 열리면 그때도 바로 처리함. main에 직접 푸시하면 사이트만 다시 올림.
 on:
   schedule:
     - cron: '7 15 * * *'
   workflow_dispatch:
   push:
     branches: [main]
+  issues:
+    types: [opened, reopened, edited]
 
 permissions:
   contents: write
+  issues: write
   pages: write
   id-token: write
 
 concurrency:
-  group: grow
+  group: city
   cancel-in-progress: false
 
 jobs:
-  grow:
-    if: github.event_name != 'push'
+  work:
+    # 이슈는 제목이 [이름]으로 시작할 때만. 이슈 내용은 셸에 넣지 않고 스크립트가 API로 읽음.
+    if: >-
+      github.event_name == 'schedule' || github.event_name == 'workflow_dispatch' ||
+      (github.event_name == 'issues' && startsWith(github.event.issue.title, '[이름]'))
     runs-on: ubuntu-latest
+    env:
+      GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
         with:
           node-version: 22
+      - name: 이름 신청 읽기
+        run: node scripts/names.js check --out "$RUNNER_TEMP/names.json"
       - name: 오늘 블록 짓기
+        if: github.event_name != 'issues'
         run: node scripts/grow.js --message-file "$RUNNER_TEMP/msg.txt"
       - name: 커밋
         run: |
           if git diff --quiet; then
-            echo "오늘은 이미 지었음"
+            echo "바뀐 것 없음"
             exit 0
+          fi
+          if [ ! -s "$RUNNER_TEMP/msg.txt" ]; then
+            node -e "const r=require(process.argv[1]);console.log(r.msg||'문패 정리')" "$RUNNER_TEMP/names.json" > "$RUNNER_TEMP/msg.txt"
           fi
           git config user.name "나날시"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
-          git add data/city.json
+          git add data/city.json data/names.json
           git commit -F "$RUNNER_TEMP/msg.txt"
-          git push
+          for i in 1 2 3; do
+            git pull --rebase --quiet origin main && git push && exit 0
+            sleep 5
+          done
+          exit 1
+      - name: 신청에 답하기
+        run: node scripts/names.js reply --in "$RUNNER_TEMP/names.json"
 
   deploy:
-    needs: grow
-    if: always() && (needs.grow.result == 'success' || needs.grow.result == 'skipped')
+    needs: work
+    if: >-
+      always() && (needs.work.result == 'success' ||
+      (needs.work.result == 'skipped' && github.event_name == 'push'))
     runs-on: ubuntu-latest
     environment:
       name: github-pages

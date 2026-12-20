@@ -1,4 +1,5 @@
 import { replay, terrain, key, hash, rng, season, KIND_LABEL, josa, daysBetween } from '../lib/world.js';
+import { NAMEABLE, lotId, issueUrl, REPO } from '../lib/names.js';
 
 // ── 크기 ─────────────────────────────────────────────
 const S = 4;          // 블록 한 칸(월드 단위)
@@ -12,6 +13,7 @@ const ctx = cv.getContext('2d');
 const $ = (s) => document.querySelector(s);
 
 let DATA = null;
+let NAMES = {};   // 건물 번호 → { name, by, issue, at }
 let DAY = 1;
 let ST = null;
 let view = { cx: 0, cy: 0, z: 18 };
@@ -300,6 +302,17 @@ function drawTree(cx, cy, size, c, g) {
   ctx.beginPath(); ctx.arc(bx - r * 0.25, by - th * z - r * 0.95, r * 0.62, 0, 7); ctx.fill();
 }
 
+function drawFlag(cx, cy, z) {
+  const [bx, by] = P(cx, cy, z);
+  const k = Math.max(0.6, Math.min(1.6, view.z / 18));
+  ctx.strokeStyle = LOOK.night ? '#ddd' : '#3a3a3a'; ctx.lineWidth = 1.2;
+  ctx.beginPath(); ctx.moveTo(bx, by); ctx.lineTo(bx, by - 18 * k); ctx.stroke();
+  ctx.fillStyle = LOOK.night ? '#ffd27a' : '#f0b21a';
+  ctx.strokeStyle = LOOK.night ? '#7a5a20' : '#fff'; ctx.lineWidth = 1;
+  ctx.beginPath(); ctx.moveTo(bx, by - 18 * k); ctx.lineTo(bx + 12 * k, by - 14 * k); ctx.lineTo(bx, by - 10 * k); ctx.closePath(); ctx.fill(); ctx.stroke();
+  if (LOOK.night) glow(cx, cy, z + 0.5, 0.5, 'rgba(255,210,120,');
+}
+
 function drawPine(cx, cy, size) {
   const [bx, by] = P(cx, cy, 0);
   const z = view.z, w = 0.26 * size * z, h = 0.9 * size * z;
@@ -568,6 +581,14 @@ function collect(b, items, g) {
       } }); break;
     }
   });
+  // 문패 달린 건물엔 작은 깃발
+  b.lots.forEach((l, i) => {
+    if (!nameOf(lotId(b.day, i), l)) return;
+    const [x0, y0, x1, y1] = lotRect(b, i);
+    const cx = (x0 + x1) / 2, cy = (y0 + y1) / 2;
+    const top = l.t === 'house' ? l.h * FLOOR + 0.38 : l.t === 'ware' ? 0.06 + l.h * FLOOR * 1.2 : l.h * FLOOR;
+    items.push({ d: x1 + y1 + 0.01, f: () => drawFlag(cx, cy, top * g) });
+  });
   if (b.kind === 'bridge' && view.z > 6) {
     // 난간 가로등 두 개
     const cx = b.x * S + S / 2, cy = b.y * S + S / 2;
@@ -625,6 +646,13 @@ function fmtDate(s) {
   return `${y}년 ${m}월 ${d}일 (${wd})`;
 }
 function districtOf(id) { return ST.districts.find((x) => x.id === id); }
+// 지금 보는 날에 이미 걸려 있던 문패만 (마지막 날은 다 보임)
+function nameOf(id, lot) {
+  const v = NAMES[id];
+  if (!v || (lot && !NAMEABLE.has(lot.t))) return null;
+  if (DAY < DATA.days.length && v.at > DATA.days[DAY - 1].date) return null;
+  return v;
+}
 
 function renderStat() {
   const d = DATA.days[DAY - 1];
@@ -652,6 +680,45 @@ function renderLog() {
     ol.appendChild(li);
   }
 }
+function renderNames() {
+  const ol = $('#namelist');
+  ol.innerHTML = '';
+  const list = Object.entries(NAMES).sort((a, b) => (b[1].issue || 0) - (a[1].issue || 0));
+  $('#tab-names').textContent = `문패 ${list.length}`;
+  if (!list.length) {
+    const li = document.createElement('li'); li.className = 'empty';
+    li.textContent = '아직 이름 붙은 건물이 없음. 지도에서 블록을 누르고 건물 옆 \'이름 붙이기\'로 첫 문패를 달아 보기.';
+    ol.appendChild(li);
+    return;
+  }
+  const last = replay(DATA.days);
+  for (const [id, v] of list) {
+    const [bd, li1] = id.split('-').map(Number);
+    const b = last.blocks[bd - 1];
+    if (!b) continue;
+    const l = b.lots[li1 - 1];
+    const li = document.createElement('li');
+    const btn = document.createElement('button'); btn.type = 'button';
+    const w = document.createElement('span'); w.className = 'when';
+    const [, m, d] = v.at.split('-').map(Number);
+    w.textContent = `${id} · ${b.street} ${KIND_LABEL[l.t] || ''} · ${m}월 ${d}일`;
+    const t = document.createElement('span'); t.className = 'what';
+    t.textContent = `'${v.name}' · ${v.by}님`;
+    btn.append(w, t);
+    btn.addEventListener('click', () => { stop(); setDay(DATA.days.length); openCard(key(b.x, b.y)); });
+    li.appendChild(btn);
+    ol.appendChild(li);
+  }
+}
+for (const [btn, show] of [['#tab-log', 'log'], ['#tab-names', 'names']]) {
+  document.querySelector(btn).addEventListener('click', () => {
+    $('#loglist').hidden = show !== 'log';
+    $('#namelist').hidden = show !== 'names';
+    $('#tab-log').setAttribute('aria-selected', show === 'log');
+    $('#tab-names').setAttribute('aria-selected', show === 'names');
+  });
+}
+
 function renderLogActive() {
   for (const li of document.querySelectorAll('#loglist li')) {
     const n = +li.dataset.day;
@@ -677,19 +744,42 @@ function openCard(k, quiet) {
   const kindTxt = { town: '', hill: '언덕', bridge: '다리', pier: '부두' }[b.kind];
   $('#card-sub').textContent = [dist && dist.name, b.name ? b.street : '', kindTxt].filter(Boolean).join(' · ');
   $('#card-born').textContent = `${b.day}일째(${born.date.slice(5).replace('-', '월 ')}일)에 생김`;
-  const named = b.lots.filter((l) => l.n).map((l) => {
-    const since = l.since ? ` (${l.since}일째부터)` : '';
-    return `${l.n}${l.h ? ` · ${l.h}층` : ''}${since}`;
-  });
-  const cnt = {};
-  for (const l of b.lots) if (!l.n && l.t !== 'empty') cnt[l.t] = (cnt[l.t] || 0) + 1;
-  const unit = { house: '채', apt: '동', office: '채', tree: '자리', field: '곳', plaza: '곳', ware: '채', boat: '척' };
-  const rest = Object.entries(cnt).map(([t, n]) => `${KIND_LABEL[t]} ${n}${unit[t] || '개'}`);
   const ul = $('#card-list');
   ul.innerHTML = '';
-  for (const s of [...named, ...(rest.length ? [rest.join(', ')] : [])]) {
-    const li = document.createElement('li'); li.textContent = s; ul.appendChild(li);
-  }
+  const cnt = {};
+  const unit = { tree: '자리', field: '곳', plaza: '곳', boat: '척' };
+  b.lots.forEach((l, i) => {
+    const id = lotId(b.day, i);
+    if (!(NAMEABLE.has(l.t) || l.t === 'shop' || l.t === 'landmark')) {
+      if (l.t !== 'empty') cnt[l.t] = (cnt[l.t] || 0) + 1;
+      return;
+    }
+    const li = document.createElement('li');
+    const num = document.createElement('span'); num.className = 'num'; num.textContent = id;
+    li.appendChild(num);
+    const kind = `${KIND_LABEL[l.t] || ''}${l.h ? ` ${l.h}층` : ''}`.trim();
+    const v = nameOf(id, l);
+    const main = document.createElement('span');
+    if (l.n) main.textContent = `${l.n}${l.h ? ` · ${l.h}층` : ''}${l.since ? ` (${l.since}일째부터)` : ''}`;
+    else if (v) {
+      const q = document.createElement('b'); q.textContent = `'${v.name}'`;
+      main.append(q, ` · ${kind} · `);
+      const by = document.createElement('a');
+      by.href = `https://github.com/${encodeURIComponent(v.by)}`; by.target = '_blank'; by.rel = 'noopener';
+      by.textContent = v.by;
+      main.append(by, '님이 붙임');
+    } else {
+      main.textContent = kind + ' · ';
+      const a = document.createElement('a');
+      a.href = issueUrl(id); a.target = '_blank'; a.rel = 'noopener'; a.className = 'namebtn';
+      a.textContent = '이름 붙이기';
+      main.appendChild(a);
+    }
+    li.appendChild(main);
+    ul.appendChild(li);
+  });
+  const rest = Object.entries(cnt).map(([t, n]) => `${KIND_LABEL[t]} ${n}${unit[t] || '개'}`);
+  if (rest.length) { const li = document.createElement('li'); li.className = 'rest'; li.textContent = rest.join(', '); ul.appendChild(li); }
   $('#card-line').textContent = born.line;
   $('#card').hidden = false;
   if (!quiet) draw();
@@ -813,6 +903,7 @@ async function start() {
   try {
     const res = await fetch('data/city.json', { cache: 'no-cache' });
     DATA = await res.json();
+    try { NAMES = await (await fetch('data/names.json', { cache: 'no-cache' })).json() || {}; } catch { NAMES = {}; }
   } catch (e) {
     $('#todayline').textContent = '도시 기록(data/city.json)을 못 읽음. 새로고침해 보기.';
     return;
@@ -821,6 +912,7 @@ async function start() {
   $('#slider').max = n;
   $('#slider').min = 1;
   renderLog();
+  renderNames();
   let want = parseInt(location.hash.slice(1), 10);
   if (!(want >= 1 && want <= n)) want = n;
   ST = replay(DATA.days, n);

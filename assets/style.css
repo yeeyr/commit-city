@@ -141,3 +141,24 @@ body:not(.ready) .bar, body:not(.ready) .tools { opacity: 0.4; pointer-events: n
   .bar { left: 8px; right: 8px; bottom: 8px; padding: 6px; gap: 2px; }
   #first, #last { display: none; }
 }
+
+/* 탭, 문패 */
+.tabs { display: flex; gap: 4px; margin-bottom: 6px; }
+.tabs button { padding: 4px 10px; font-size: 14px; font-weight: 600; background: transparent; }
+.tabs button[aria-selected="true"] { background: var(--line); border-color: var(--ink2); }
+.loghead p + p { margin-top: 4px; }
+#namelist { list-style: none; margin: 0; padding: 6px; overflow-y: auto; flex: 1; }
+#namelist[hidden], #loglist[hidden] { display: none; }
+#namelist li button {
+  width: 100%; text-align: left; border: 0; background: transparent;
+  padding: 8px; border-radius: 8px; backdrop-filter: none;
+  display: flex; flex-direction: column; gap: 2px;
+}
+#namelist li button:hover { background: var(--line); }
+#namelist li.empty { padding: 10px 8px; font-size: 13px; color: var(--ink2); line-height: 1.55; }
+#card ul { list-style: none; padding-left: 0; }
+#card li { display: flex; gap: 8px; align-items: baseline; }
+#card li .num { flex: none; min-width: 3.2em; font-size: 11.5px; color: var(--ink2); font-variant-numeric: tabular-nums; }
+#card li.rest { color: var(--ink2); padding-left: calc(3.2em + 8px); }
+#card a { color: var(--accent); }
+#card a.namebtn { font-weight: 600; }

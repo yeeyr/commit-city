@@ -30,15 +30,20 @@
   <button id="zout" type="button" aria-label="축소">−</button>
   <button id="zfit" type="button">전체</button>
   <button id="light" type="button" title="낮/밤: 자동이면 보는 사람 시각을 따름">자동</button>
-  <button id="logtoggle" type="button" aria-expanded="false" aria-controls="log">연대기</button>
+  <button id="logtoggle" type="button" aria-expanded="false" aria-controls="log">연대기·문패</button>
 </div>
 
 <aside id="log" aria-label="연대기">
   <div class="loghead">
-    <h2>연대기</h2>
+    <div class="tabs" role="tablist">
+      <button id="tab-log" type="button" role="tab" aria-selected="true">연대기</button>
+      <button id="tab-names" type="button" role="tab" aria-selected="false">문패</button>
+    </div>
     <p>하루가 커밋 하나. 이 목록이 곧 <a href="https://github.com/yeeyr/commit-city/commits/main" target="_blank" rel="noopener">커밋 기록</a>.</p>
+    <p>블록을 누르면 건물마다 <b>이름 붙이기</b>가 있음. GitHub 이슈로 신청하면 몇 분 안에 문패가 걸림. <a href="https://github.com/yeeyr/commit-city#건물에-이름-붙이기" target="_blank" rel="noopener">규칙 보기</a></p>
   </div>
   <ol id="loglist"></ol>
+  <ol id="namelist" hidden></ol>
 </aside>
 
 <section id="card" hidden aria-live="polite">
